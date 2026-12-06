@@ -64,6 +64,18 @@ defmodule Credo.CLI.Command.Categories.CategoriesCommand do
       Using tabs or spaces? Both is fine, just don't mix them or Credo will tell
       you.
       """
+    },
+    %{
+      id: :smell,
+      name: "smell",
+      color: :magenta,
+      title: "Code smells (Elixir catalog)",
+      description: """
+      Smell checks implement detection strategies for the Elixir-specific code
+      smells catalogued by Vegi & Valente (low-level concerns, design-related
+      and traditional smells). Each strategy combines metrics with thresholds
+      and AST predicates (see `Credo.Smell`).
+      """
     }
   ]
 

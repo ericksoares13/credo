@@ -11,20 +11,22 @@ defmodule Credo.CLI.Command.Suggest.Output.Default do
   alias Credo.SourceFile
 
   @category_starting_order [:design, :readability, :refactor]
-  @category_ending_order [:warning, :consistency, :custom, :unknown]
+  @category_ending_order [:warning, :smell, :consistency, :custom, :unknown]
   @category_colors [
     design: :olive,
     readability: :blue,
     refactor: :yellow,
     warning: :red,
-    consistency: :cyan
+    consistency: :cyan,
+    smell: :magenta
   ]
   @category_titles [
     design: "Software Design",
     readability: "Code Readability",
     refactor: "Refactoring opportunities",
     warning: "Warnings - please take a look",
-    consistency: "Consistency"
+    consistency: "Consistency",
+    smell: "Code smells (Elixir catalog)"
   ]
   @many_source_files 60
   @per_category 5

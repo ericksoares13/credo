@@ -5,7 +5,7 @@ defmodule Credo.CLI.Output.FirstRunHint do
 
   @lots_of_issue_threshold 30
   @command_padding 40
-  @category_count 5
+  @category_count 6
 
   def call(exec) do
     term_width = Output.term_columns()

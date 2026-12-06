@@ -16,7 +16,7 @@ defmodule Credo.Check do
   options to `use Credo.Check`:
 
   - `:base_priority`  Sets the checks's base priority (`:low`, `:normal`, `:high`, `:higher` or `:ignore`).
-  - `:category`       Sets the check's category (`:consistency`, `:design`, `:readability`, `:refactor`  or `:warning`).
+  - `:category`       Sets the check's category (`:consistency`, `:design`, `:readability`, `:refactor`, `:smell` or `:warning`).
   - `:elixir_version` Sets the check's version requirement for Elixir (defaults to `>= 0.0.1`).
   - `:explanations`   Sets explanations displayed for the check, e.g.
 
@@ -168,7 +168,8 @@ defmodule Credo.Check do
     design: 2,
     readability: 4,
     refactor: 8,
-    warning: 16
+    warning: 16,
+    smell: 32
   }
 
   alias Credo.Service.SourceFileScopePriorities

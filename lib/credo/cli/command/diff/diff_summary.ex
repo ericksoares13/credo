@@ -8,7 +8,8 @@ defmodule Credo.CLI.Command.Diff.DiffSummary do
     {:warning, "warning", "warnings"},
     {:refactor, "refactoring opportunity", "refactoring opportunities"},
     {:readability, "code readability issue", "code readability issues"},
-    {:design, "software design suggestion", "software design suggestions"}
+    {:design, "software design suggestion", "software design suggestions"},
+    {:smell, "code smell", "code smells"}
   ]
   @cry_for_help "Please report incorrect results: https://github.com/rrrene/credo/issues"
 

@@ -45,6 +45,7 @@ defmodule Credo.CLI.Output do
       "design" -> :olive
       "refactor" -> :yellow
       "warning" -> :red
+      "smell" -> :magenta
       _ -> :magenta
     end
   end
