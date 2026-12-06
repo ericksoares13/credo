@@ -34,7 +34,8 @@ defmodule Credo.Smell.Unit do
     end
   end
 
-  def put(%__MODULE__{data: data} = unit, key, value), do: %{unit | data: Map.put(data, key, value)}
+  def put(%__MODULE__{data: data} = unit, key, value),
+    do: %{unit | data: Map.put(data, key, value)}
 
   def filename(%__MODULE__{source_file: %{filename: f}}), do: f
   def filename(_), do: nil

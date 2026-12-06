@@ -29,7 +29,9 @@ defmodule Credo.Smell.Predicate.DuplicateModuleName do
 
   @doc "`true` if two of the definitions are not mutually exclusive alternatives."
   def duplicated?(defs) do
-    pairs = for {a, i} <- Enum.with_index(defs), {b, j} <- Enum.with_index(defs), i < j, do: {a, b}
+    pairs =
+      for {a, i} <- Enum.with_index(defs), {b, j} <- Enum.with_index(defs), i < j, do: {a, b}
+
     Enum.any?(pairs, fn {a, b} -> not alternatives?(a, b) end)
   end
 

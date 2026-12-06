@@ -23,8 +23,11 @@ defmodule Credo.Smell.Metric.Exposure do
          def_node when not is_nil(def_node) <- AST.enclosing_def(unit.ancestors, [:def, :defp]),
          true <- uses_param?(parts, def_node) do
       case def_node do
-        {:def, _, _} -> 1
-        {:defp, _, _} -> if called_from_public?(AST.def_name(def_node), unit.ancestors), do: 1, else: 0
+        {:def, _, _} ->
+          1
+
+        {:defp, _, _} ->
+          if called_from_public?(AST.def_name(def_node), unit.ancestors), do: 1, else: 0
       end
     else
       _ -> 0
@@ -44,7 +47,9 @@ defmodule Credo.Smell.Metric.Exposure do
       {module, _, _} ->
         module
         |> AST.collect(fn n, _ -> AST.def?(n, [:def]) end)
-        |> Enum.any?(fn {d, _} -> AST.any?(AST.def_body(d), &match?({^name, _, args} when is_list(args), &1)) end)
+        |> Enum.any?(fn {d, _} ->
+          AST.any?(AST.def_body(d), &match?({^name, _, args} when is_list(args), &1))
+        end)
 
       nil ->
         false

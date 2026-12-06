@@ -275,7 +275,10 @@ defmodule Credo.Smell.AST do
 
         with written when is_list(written) <- alias_parts(alias_ast, nil),
              {:ok, full} <- full_name(enclosing, written) do
-          [%{name: full, written: written, node: node, line: meta[:line], branch: branch_of(anc)} | acc]
+          [
+            %{name: full, written: written, node: node, line: meta[:line], branch: branch_of(anc)}
+            | acc
+          ]
         else
           _ -> acc
         end
@@ -287,7 +290,8 @@ defmodule Credo.Smell.AST do
   end
 
   defp full_name(enclosing, written) do
-    Enum.reduce_while(Enum.reverse(enclosing), {:ok, []}, fn {:defmodule, _, [a | _]}, {:ok, prefix} ->
+    Enum.reduce_while(Enum.reverse(enclosing), {:ok, []}, fn {:defmodule, _, [a | _]},
+                                                             {:ok, prefix} ->
       case alias_parts(a, prefix) do
         parts when is_list(parts) -> {:cont, {:ok, resolve_prefix(prefix, parts)}}
         _ -> {:halt, :dynamic}
@@ -362,9 +366,14 @@ defmodule Credo.Smell.AST do
 
   defp meta_max_line(meta) do
     Enum.reduce(meta, 0, fn
-      {:line, n}, max when is_integer(n) -> max(max, n)
-      {_key, sub}, max when is_list(sub) -> if Keyword.keyword?(sub), do: max(max, meta_max_line(sub)), else: max
-      _, max -> max
+      {:line, n}, max when is_integer(n) ->
+        max(max, n)
+
+      {_key, sub}, max when is_list(sub) ->
+        if Keyword.keyword?(sub), do: max(max, meta_max_line(sub)), else: max
+
+      _, max ->
+        max
     end)
   end
 

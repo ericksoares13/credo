@@ -17,5 +17,6 @@ defmodule Credo.Smell.Predicate.LazyEvaluation do
   alias Credo.Smell.MacroFacts
 
   @impl true
-  def compute(unit), do: unit.node |> MacroFacts.param_unquotes() |> Enum.any?(&MacroFacts.lazy_position?/1)
+  def compute(unit),
+    do: unit.node |> MacroFacts.param_unquotes() |> Enum.any?(&MacroFacts.lazy_position?/1)
 end

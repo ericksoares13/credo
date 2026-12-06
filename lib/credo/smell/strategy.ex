@@ -75,8 +75,12 @@ defmodule Credo.Smell.Strategy do
 
   def threshold!(thresholds, mod, level) do
     case thresholds |> Keyword.get(mod.key(), []) |> Keyword.fetch(level) do
-      {:ok, n} -> n
-      :error -> raise ArgumentError, "no #{level} threshold configured for metric #{mod.acronym()} (#{mod.key()})"
+      {:ok, n} ->
+        n
+
+      :error ->
+        raise ArgumentError,
+              "no #{level} threshold configured for metric #{mod.acronym()} (#{mod.key()})"
     end
   end
 

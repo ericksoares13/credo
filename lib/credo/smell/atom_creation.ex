@@ -25,14 +25,49 @@ defmodule Credo.Smell.AtomCreation do
   `%{mod, fun, args, source}` where `args` are the effective arguments (the
   piped value included) and `source` the arguments the atom is made from.
   """
+  def call({:&, _, [{:/, _, [{{:., _, _}, _, []} = target, arity]}]}, _ancestors)
+      when is_integer(arity) do
+    # capture: `Enum.map(list, &String.to_atom/1)` – the argument is whatever the
+    # higher-order function passes, never a literal
+    with {mod, fun, []} <- AST.remote_call(target),
+         {_, _, _, src} when src != :all <-
+           Enum.find(@calls, fn {m, f, arities, _} ->
+             m == mod and f == fun and arity in arities
+           end),
+         false <- mod in [[:Jason], [:Poison]] do
+      %{
+        mod: mod,
+        fun: fun,
+        args: [],
+        explicit: [],
+        source: [{:captured_argument, [], nil}],
+        interpolated: false,
+        capture: true
+      }
+    else
+      _ -> nil
+    end
+  end
+
   def call(node, ancestors) do
     with {mod, fun, explicit} <- AST.remote_call(node),
          args = effective_args(explicit, ancestors),
          {_, _, _, src} <-
-           Enum.find(@calls, fn {m, f, arities, _} -> m == mod and f == fun and length(args) in arities end),
+           Enum.find(@calls, fn {m, f, arities, _} ->
+             m == mod and f == fun and length(args) in arities
+           end),
          true <- decoder_with_atom_keys?(mod, args) do
       source = if src == :all, do: module_concat_parts(args), else: [Enum.at(args, src)]
-      %{mod: mod, fun: fun, args: args, explicit: explicit, source: source, interpolated: interpolated?(node)}
+
+      %{
+        mod: mod,
+        fun: fun,
+        args: args,
+        explicit: explicit,
+        source: source,
+        interpolated: interpolated?(node),
+        capture: false
+      }
     else
       _ -> nil
     end
@@ -50,7 +85,9 @@ defmodule Credo.Smell.AtomCreation do
   defp module_concat_parts([list]) when is_list(list), do: list
   defp module_concat_parts(args), do: args
 
-  defp interpolated?({{:., _, [:erlang, :binary_to_atom]}, meta, _}), do: Keyword.has_key?(meta, :delimiter)
+  defp interpolated?({{:., _, [:erlang, :binary_to_atom]}, meta, _}),
+    do: Keyword.has_key?(meta, :delimiter)
+
   defp interpolated?(_), do: false
 
   @doc """
@@ -69,6 +106,19 @@ defmodule Credo.Smell.AtomCreation do
   end
 
   @pure [[:String], [:Atom], [:Integer], [:Kernel], [:Macro], [:Enum], [:List], [:Module]]
+
+  @doc """
+  `true` if the value is derived from an atom that already exists – it goes
+  through `Module.split/1`, `Atom.to_string/1` or `inspect/1` (e.g.
+  `module |> Module.split() |> List.last() |> String.to_atom()`): the set of
+  atoms it can produce is bounded by atoms already in the table.
+  """
+  def derived_from_existing_atom?(ast) do
+    AST.any?(ast, fn n ->
+      AST.remote_call?(n, [:Module], :split) or AST.remote_call?(n, [:Atom], :to_string) or
+        match?({:inspect, _, [_ | _]}, n)
+    end)
+  end
 
   defp static_compound?({:<<>>, _, parts}) when is_list(parts) do
     Enum.all?(parts, fn

@@ -29,7 +29,13 @@ defmodule Credo.Check.Smell.LowLevel.ModulesWithIdenticalNames do
     ]
 
   alias Credo.Smell.Metric.NameComponentLength
-  alias Credo.Smell.Predicate.{DirectoryMismatch, DuplicateModuleName, LibraryProject, NoNamespace}
+
+  alias Credo.Smell.Predicate.{
+    DirectoryMismatch,
+    DuplicateModuleName,
+    LibraryProject,
+    NoNamespace
+  }
 
   @impl Credo.Smell.Check
   def strategies do
@@ -37,7 +43,8 @@ defmodule Credo.Check.Smell.LowLevel.ModulesWithIdenticalNames do
 
     [
       base: all([short, pred(DirectoryMismatch)]),
-      refined: any([pred(DuplicateModuleName), all([pred(LibraryProject), pred(NoNamespace), short])])
+      refined:
+        any([pred(DuplicateModuleName), all([pred(LibraryProject), pred(NoNamespace), short])])
     ]
   end
 

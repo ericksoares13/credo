@@ -13,6 +13,8 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
     * `--check` – only checks whose module name contains `NAME`
       (e.g. `ComplexBranching`);
     * `--strategy` – a strategy of the check, or `all` (default) to compare them;
+    * `--param key=value` – extra check parameter (repeatable), e.g.
+      `--param nes_shape=coarse` or `--param cc_variant=extended`;
     * `--out` – directory where one CSV per check and strategy is written, with
       one line per unit (file, set, line, verdict and the value of every metric
       and predicate). Use it to inspect false negatives and false positives.
@@ -29,7 +31,7 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
   Examples with invalid syntax are skipped (as Credo cannot analyse them).
   """
 
-  @switches [dataset: :string, check: :string, strategy: :string, out: :string]
+  @switches [dataset: :string, check: :string, strategy: :string, out: :string, param: :keep]
 
   @impl Mix.Task
   def run(argv) do
@@ -37,21 +39,29 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
     Mix.Task.run("compile")
     {:ok, _} = Application.ensure_all_started(:credo)
 
-    dataset = opts[:dataset] || System.get_env("EXSMELL_GOLD_DIR") || Path.expand("../ExSmell-Gold-main")
-    unless File.dir?(dataset), do: Mix.raise("ExSmell-Gold not found at #{dataset} (use --dataset)")
+    dataset =
+      opts[:dataset] || System.get_env("EXSMELL_GOLD_DIR") || Path.expand("../ExSmell-Gold-main")
+
+    unless File.dir?(dataset),
+      do: Mix.raise("ExSmell-Gold not found at #{dataset} (use --dataset)")
 
     checks =
       smell_checks()
       |> Enum.filter(&(&1.gold_dir() != nil))
-      |> Enum.filter(fn c -> is_nil(opts[:check]) or String.contains?(inspect(c), opts[:check]) end)
+      |> Enum.filter(fn c ->
+        is_nil(opts[:check]) or String.contains?(inspect(c), opts[:check])
+      end)
 
     files = load(dataset)
-    Mix.shell().info("ExSmell-Gold: #{map_size(files.by_path)} parseable files (#{files.skipped} with invalid syntax skipped)\n")
+
+    Mix.shell().info(
+      "ExSmell-Gold: #{map_size(files.by_path)} parseable files (#{files.skipped} with invalid syntax skipped)\n"
+    )
 
     rows =
       for check <- checks,
           strategy <- strategies(check, opts[:strategy]) do
-        evaluate(check, strategy, files, opts[:out])
+        evaluate(check, strategy, files, opts[:out], extra_params(opts))
       end
 
     print_table(rows)
@@ -64,7 +74,7 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
     mods
     |> Enum.filter(&String.starts_with?(inspect(&1), "Credo.Check.Smell."))
     |> Enum.filter(&(Code.ensure_loaded?(&1) and function_exported?(&1, :strategies, 0)))
-    |> Enum.sort_by(&(&1.id()))
+    |> Enum.sort_by(& &1.id())
   end
 
   defp strategies(check, nil), do: Keyword.keys(check.strategies())
@@ -93,8 +103,26 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
     end
   end
 
-  defp evaluate(check, strategy, files, out) do
-    params = [strategy: strategy]
+  defp extra_params(opts) do
+    opts
+    |> Keyword.get_values(:param)
+    |> Enum.map(fn kv ->
+      [k, v] = String.split(kv, "=", parts: 2)
+
+      value =
+        case {Integer.parse(v), Float.parse(v)} do
+          {{i, ""}, _} -> i
+          {_, {f, ""}} -> f
+          _ when v in ["true", "false"] -> v == "true"
+          _ -> String.to_atom(v)
+        end
+
+      {String.to_atom(k), value}
+    end)
+  end
+
+  defp evaluate(check, strategy, files, out, extra) do
+    params = [strategy: strategy] ++ extra
 
     results =
       files.by_path
@@ -119,7 +147,9 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
     if out, do: write_csv(out, check, strategy, results)
 
     count = fn set, detected? ->
-      Enum.count(results, fn {_, s, units} -> s == set and Enum.any?(units, & &1.verdict) == detected? end)
+      Enum.count(results, fn {_, s, units} ->
+        s == set and Enum.any?(units, & &1.verdict) == detected?
+      end)
     end
 
     tp = count.(:positive, true)
@@ -161,7 +191,14 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
     name = check |> inspect() |> String.split(".") |> List.last() |> Macro.underscore()
     file = Path.join(out, "#{name}__#{strategy}.csv")
 
-    header = ["file", "set", "file_detected", "line", "trigger", "verdict" | Enum.map(measures, & &1.acronym())]
+    header = [
+      "file",
+      "set",
+      "file_detected",
+      "line",
+      "trigger",
+      "verdict" | Enum.map(measures, & &1.acronym())
+    ]
 
     lines =
       Enum.flat_map(results, fn {path, set, units} ->
@@ -174,12 +211,24 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
           _ ->
             Enum.map(units, fn %{verdict: v, values: values} = u ->
               trigger = if is_binary(u.trigger), do: u.trigger, else: ""
-              [path, set, detected, u.line_no, trigger, v | Enum.map(measures, &csv_value(values[&1]))]
+
+              [
+                path,
+                set,
+                detected,
+                u.line_no,
+                trigger,
+                v | Enum.map(measures, &csv_value(values[&1]))
+              ]
             end)
         end
       end)
 
-    File.write!(file, Enum.map_join([header | lines], "\n", fn row -> Enum.map_join(row, ",", &csv_cell/1) end) <> "\n")
+    File.write!(
+      file,
+      Enum.map_join([header | lines], "\n", fn row -> Enum.map_join(row, ",", &csv_cell/1) end) <>
+        "\n"
+    )
   end
 
   defp csv_value(f) when is_float(f), do: Float.round(f, 3)
@@ -187,11 +236,24 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
 
   defp csv_cell(v) do
     s = to_string(v)
-    if String.contains?(s, [",", "\"", "\n"]), do: "\"" <> String.replace(s, "\"", "\"\"") <> "\"", else: s
+
+    if String.contains?(s, [",", "\"", "\n"]),
+      do: "\"" <> String.replace(s, "\"", "\"\"") <> "\"",
+      else: s
   end
 
   defp print_table(rows) do
-    header = ["check", "strategy", "TP/pos", "FP/smell_free", "cross-FP", "recall", "precision", "prec(all)", "F1"]
+    header = [
+      "check",
+      "strategy",
+      "TP/pos",
+      "FP/smell_free",
+      "cross-FP",
+      "recall",
+      "precision",
+      "prec(all)",
+      "F1"
+    ]
 
     body =
       Enum.map(rows, fn r ->
@@ -213,13 +275,21 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
       |> Enum.zip_with(& &1)
       |> Enum.map(fn col -> col |> Enum.map(&String.length/1) |> Enum.max() end)
 
-    fmt = fn row -> row |> Enum.zip(widths) |> Enum.map_join("  ", fn {c, w} -> String.pad_trailing(c, w) end) end
+    fmt = fn row ->
+      row |> Enum.zip(widths) |> Enum.map_join("  ", fn {c, w} -> String.pad_trailing(c, w) end)
+    end
 
     Mix.shell().info(fmt.(header))
     Mix.shell().info(widths |> Enum.map_join("  ", &String.duplicate("─", &1)))
     Enum.each(body, &Mix.shell().info(fmt.(&1)))
     Mix.shell().info("")
-    Enum.each(rows, &Mix.shell().info("  #{inspect(&1.check) |> String.replace_prefix("Credo.Check.Smell.", "")} / #{&1.strategy}: #{&1.rule}"))
+
+    Enum.each(
+      rows,
+      &Mix.shell().info(
+        "  #{inspect(&1.check) |> String.replace_prefix("Credo.Check.Smell.", "")} / #{&1.strategy}: #{&1.rule}"
+      )
+    )
   end
 
   defp pct(x), do: "#{:erlang.float_to_binary(x * 100, decimals: 1)}%"

@@ -40,7 +40,15 @@ defmodule Credo.Smell.Check do
   @callback message(Unit.t(), atom(), map()) :: String.t()
   @optional_callbacks message: 3
 
-  @smell_opts [:smell, :catalog, :gold, :granularity, :default_strategy, :thresholds, :project_wide]
+  @smell_opts [
+    :smell,
+    :catalog,
+    :gold,
+    :granularity,
+    :default_strategy,
+    :thresholds,
+    :project_wide
+  ]
 
   defmacro __using__(opts) do
     smell = Keyword.fetch!(opts, :smell)
@@ -127,7 +135,9 @@ defmodule Credo.Smell.Check do
 
       message =
         if debug?,
-          do: message <> " [#{strategy_label(check, strategy_name)}: #{Strategy.format_values(strategy(check, strategy_name), values)}]",
+          do:
+            message <>
+              " [#{strategy_label(check, strategy_name)}: #{Strategy.format_values(strategy(check, strategy_name), values)}]",
           else: message
 
       check.format_issue(issue_meta,
@@ -179,7 +189,8 @@ defmodule Credo.Smell.Check do
 
   def strategy(check, name) do
     Keyword.get(check.strategies(), name) ||
-      raise ArgumentError, "#{inspect(check)} has no strategy #{inspect(name)}; available: #{inspect(Keyword.keys(check.strategies()))}"
+      raise ArgumentError,
+            "#{inspect(check)} has no strategy #{inspect(name)}; available: #{inspect(Keyword.keys(check.strategies()))}"
   end
 
   def strategy_label(check, name), do: "#{check.smell()} / #{name}"

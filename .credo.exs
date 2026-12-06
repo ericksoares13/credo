@@ -161,7 +161,16 @@
           {Credo.Check.Warning.UnusedRegexOperation, []},
           {Credo.Check.Warning.UnusedStringOperation, []},
           {Credo.Check.Warning.UnusedTupleOperation, []},
-          {Credo.Check.Warning.WrongTestFilename, []}
+          {Credo.Check.Warning.WrongTestFilename, []},
+
+          #
+          ## Code smells (Elixir catalog; see Credo.Smell)
+          #
+          {Credo.Check.Smell.LowLevel.ComplexBranching, []},
+          {Credo.Check.Smell.LowLevel.ComplexElseClausesInWith, []},
+          {Credo.Check.Smell.LowLevel.DynamicAtomCreation, []},
+          {Credo.Check.Smell.LowLevel.ModulesWithIdenticalNames, []},
+          {Credo.Check.Smell.LowLevel.UnnecessaryMacros, []}
         ],
         disabled: [
           #

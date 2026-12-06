@@ -5,7 +5,7 @@ defmodule Credo.Check.Smell.LowLevel.ComplexElseClausesInWith do
     catalog: :low_level_concerns,
     gold: "complex_else_clauses_in_with",
     granularity: :with,
-    default_strategy: :base,
+    default_strategy: :strict,
     base_priority: :high,
     thresholds: [
       # HIGH derived with Fontana et al. (2015) on 20 Elixir repositories
@@ -14,7 +14,7 @@ defmodule Credo.Check.Smell.LowLevel.ComplexElseClausesInWith do
       nfs: [mid: 2],
       nes: [mid: 2]
     ],
-    param_defaults: [nes_shape: :fine],
+    param_defaults: [nes_shape: :coarse],
     explanations: [
       check: """
       The `else` of a `with` flattens failures coming from different steps,
@@ -31,7 +31,8 @@ defmodule Credo.Check.Smell.LowLevel.ComplexElseClausesInWith do
       `else` clause has logic of its own.
       """,
       params: [
-        nes_shape: "Shape granularity for NES: `:fine` (tag and element kinds) or `:coarse` (tag only)."
+        nes_shape:
+          "Shape granularity for NES: `:coarse` (tuple tag only, default) or `:fine` (tag and element kinds, as in the review)."
       ]
     ]
 

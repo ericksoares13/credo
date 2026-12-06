@@ -5,9 +5,15 @@ defmodule Credo.Smell.Predicate.ResultDispatchPattern do
   True when most arms (more than half) of the largest branching structure (see
   `MBA`) match the *shape of a result*: tagged tuples (`{:ok, _}`,
   `{:error, _}`, `{:error, :atom}`, any tuple whose first element is an atom
-  literal), bare result atoms (`:ok`, `:error`) or structs of a response
-  (`%Tesla.Env{status: ...}`, `%HTTPoison.Response{}`). Catch-all arms
-  (`_`, a plain variable, `true` in `cond`) are left out of the count.
+  literal), bare result atoms (`:ok`, `:error`), structs of a response
+  (`%Tesla.Env{status: ...}`, `%HTTPoison.Response{}`) or response maps that
+  fix a literal value on some key (`%{status: 200, body: body}`,
+  `%{"status" => "approved"}`). Catch-all arms (`_`, a plain variable, `true`
+  in `cond`) are left out of the count.
+
+  The response-map case extends the review's list: the first evaluation on
+  ExSmell-Gold showed 12 positives dispatching on plain maps returned by HTTP
+  clients, which the tuple/struct list missed.
   """
   use Credo.Smell.Predicate,
     key: :rdp,
@@ -42,5 +48,11 @@ defmodule Credo.Smell.Predicate.ResultDispatchPattern do
   def result_shape?({:{}, _, [tag | _]}) when is_atom(tag), do: true
   def result_shape?(atom) when atom in [:ok, :error], do: true
   def result_shape?({:%, _, [_struct, _]}), do: true
+  def result_shape?({:%{}, _, pairs}) when is_list(pairs), do: Enum.any?(pairs, &literal_value?/1)
   def result_shape?(_), do: false
+
+  defp literal_value?({_key, value}),
+    do: is_number(value) or is_binary(value) or (is_atom(value) and not is_nil(value))
+
+  defp literal_value?(_), do: false
 end

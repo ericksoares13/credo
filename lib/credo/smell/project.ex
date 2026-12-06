@@ -117,9 +117,14 @@ defmodule Credo.Smell.Project do
       {_, acc} =
         Macro.prewalk(guard, acc, fn node, acc ->
           case node do
-            {name, _, args} when is_atom(name) and is_list(args) -> {node, MapSet.put(acc, name)}
-            {{:., _, [_, name]}, _, args} when is_atom(name) and is_list(args) -> {node, MapSet.put(acc, name)}
-            _ -> {node, acc}
+            {name, _, args} when is_atom(name) and is_list(args) ->
+              {node, MapSet.put(acc, name)}
+
+            {{:., _, [_, name]}, _, args} when is_atom(name) and is_list(args) ->
+              {node, MapSet.put(acc, name)}
+
+            _ ->
+              {node, acc}
           end
         end)
 

@@ -5,7 +5,7 @@ defmodule Credo.Check.Smell.LowLevel.UnnecessaryMacros do
     catalog: :low_level_concerns,
     gold: "unnecessary_macros",
     granularity: :macro,
-    default_strategy: :refined,
+    default_strategy: :ctx,
     project_wide: true,
     explanations: [
       check: """
@@ -16,12 +16,15 @@ defmodule Credo.Check.Smell.LowLevel.UnnecessaryMacros do
 
           base    = QO ∧ UM₀
           refined = QO ∧ VAL ∧ ¬LAZY ∧ ¬CMAN ∧ ¬GEN ∧ ¬GRD
+          ctx     = refined ∧ ¬CTX
 
       `QO` (quote only) and `VAL` (arguments in value position) describe a
       macro that behaves like a function; the exclusions are what makes a
       macro necessary: lazy or conditional evaluation (`LAZY`), treating the
       arguments as code (`CMAN`), generating definitions (`GEN`) and use in
-      guards (`GRD`, relational: the check runs on all source files).
+      guards (`GRD`, relational: the check runs on all source files). `CTX`
+      (new, found on ExSmell-Gold) also excludes quotes that call a function
+      resolved in the caller's context, such as an imported DSL.
 
       `__using__/1`, `__before_compile__/1` and `__after_compile__/2` must be
       macros and are not analysed.
@@ -29,6 +32,7 @@ defmodule Credo.Check.Smell.LowLevel.UnnecessaryMacros do
     ]
 
   alias Credo.Smell.Predicate.{
+    CallerContextCall,
     CodeManipulation,
     GeneratesDefinitions,
     GuardUsage,
@@ -42,17 +46,19 @@ defmodule Credo.Check.Smell.LowLevel.UnnecessaryMacros do
 
   @impl Credo.Smell.Check
   def strategies do
+    refined = [
+      pred(QuoteOnly),
+      pred(ValuePositionArguments),
+      negate(pred(LazyEvaluation)),
+      negate(pred(CodeManipulation)),
+      negate(pred(GeneratesDefinitions)),
+      negate(pred(GuardUsage))
+    ]
+
     [
       base: all([pred(QuoteOnly), pred(SimpleUnquoteBody)]),
-      refined:
-        all([
-          pred(QuoteOnly),
-          pred(ValuePositionArguments),
-          negate(pred(LazyEvaluation)),
-          negate(pred(CodeManipulation)),
-          negate(pred(GeneratesDefinitions)),
-          negate(pred(GuardUsage))
-        ])
+      refined: all(refined),
+      ctx: all(refined ++ [negate(pred(CallerContextCall))])
     ]
   end
 

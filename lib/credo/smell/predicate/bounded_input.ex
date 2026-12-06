@@ -7,6 +7,10 @@ defmodule Credo.Smell.Predicate.BoundedInput do
   `"\#{@prefix}_id"`), or every variable in it is restricted by an `in` guard
   over a literal list or a module attribute in the enclosing clause or arm
   (`when kind in ~w(a b c)`, `when kind in @kinds`).
+
+  Extension found on ExSmell-Gold: values derived from atoms that already
+  exist (`Module.split/1`, `Atom.to_string/1`, `inspect/1` in the source
+  expression or its pipe chain) are bounded too.
   """
   use Credo.Smell.Predicate,
     key: :bnd,
@@ -27,7 +31,7 @@ defmodule Credo.Smell.Predicate.BoundedInput do
         guarded = guarded_vars(unit.ancestors)
 
         Enum.all?(parts, fn part ->
-          AtomCreation.static?(part) or
+          AtomCreation.static?(part) or AtomCreation.derived_from_existing_atom?(part) or
             (AST.vars(part) != MapSet.new() and MapSet.subset?(AST.vars(part), guarded) and
                only_vars_and_static?(part))
         end)
@@ -35,7 +39,8 @@ defmodule Credo.Smell.Predicate.BoundedInput do
   end
 
   defp only_vars_and_static?(part) do
-    AST.var?(part) or AtomCreation.static?(Macro.prewalk(part, fn n -> if AST.var?(n), do: "", else: n end))
+    AST.var?(part) or
+      AtomCreation.static?(Macro.prewalk(part, fn n -> if AST.var?(n), do: "", else: n end))
   end
 
   # variables restricted by `v in [...]` / `v in @attr` in an enclosing guard

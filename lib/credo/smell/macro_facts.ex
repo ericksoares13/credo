@@ -66,7 +66,9 @@ defmodule Credo.Smell.MacroFacts do
     |> quotes()
     |> Enum.flat_map(fn {_, _, block} ->
       block
-      |> AST.collect(fn node, _ -> match?({op, _, [_]} when op in [:unquote, :unquote_splicing], node) end)
+      |> AST.collect(fn node, _ ->
+        match?({op, _, [_]} when op in [:unquote, :unquote_splicing], node)
+      end)
       |> Enum.map(fn {{op, _, [expr]} = node, anc} ->
         %{node: node, expr: expr, ancestors: anc, splicing: op == :unquote_splicing}
       end)
@@ -91,12 +93,24 @@ defmodule Credo.Smell.MacroFacts do
 
   def value_position?(%{ancestors: anc}) do
     not Enum.any?(anc, fn
-      {{op, _, _}, {:arg, 0}} when op in [:def, :defp, :defmacro, :defmacrop, :defguard, :defguardp, :=, :<-, :->] -> true
-      {_call, :target} -> true
-      {{:., _, _}, {:arg, 1}} -> true
-      {{:var!, _, _}, _} -> true
-      {{:@, _, _}, _} -> true
-      _ -> false
+      {{op, _, _}, {:arg, 0}}
+      when op in [:def, :defp, :defmacro, :defmacrop, :defguard, :defguardp, :=, :<-, :->] ->
+        true
+
+      {_call, :target} ->
+        true
+
+      {{:., _, _}, {:arg, 1}} ->
+        true
+
+      {{:var!, _, _}, _} ->
+        true
+
+      {{:@, _, _}, _} ->
+        true
+
+      _ ->
+        false
     end)
   end
 

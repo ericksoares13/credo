@@ -9,10 +9,13 @@ defmodule Credo.Smell.Metric.ElseShapeCount do
 
   Shape of a pattern (`x = p` uses `p`; guards are ignored):
 
-    * tuple → arity and tag (`{:error, _}`); with the `:fine` granularity
-      (default, as in the review) also the *kind* of the other elements, so
-      `{:error, _}` and `{:error, :atom}` are different shapes while
-      `{:error, :timeout}` and `{:error, :not_found}` are the same;
+    * tuple → arity and tag (`{:error, _}`) with the `:coarse` granularity
+      (default); with `:fine` (as written in the review) also the *kind* of
+      the other elements, so `{:error, _}` and `{:error, :atom}` are different
+      shapes while `{:error, :timeout}` and `{:error, :not_found}` are the
+      same. On ExSmell-Gold `:fine` counted the idiom
+      `{:error, :expected} -> ...; {:error, reason} -> ...` as two shapes
+      (FP), `:coarse` did not, with the same recall;
     * atom literal → the atom itself (`:error`, `nil`);
     * struct → the struct alias; map, list, binary, number → their kind.
 
@@ -30,7 +33,7 @@ defmodule Credo.Smell.Metric.ElseShapeCount do
   @impl true
   def compute(unit) do
     {_, _, else_arms} = AST.with_parts(unit.node)
-    mode = Unit.get(unit, :nes_shape) || :fine
+    mode = Unit.get(unit, :nes_shape) || :coarse
 
     else_arms
     |> Enum.map(&arm_pattern/1)

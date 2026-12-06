@@ -5,7 +5,7 @@ defmodule Credo.Check.Smell.LowLevel.ComplexBranching do
     catalog: :low_level_concerns,
     gold: "complex_branching",
     granularity: :function_clause,
-    default_strategy: :base,
+    default_strategy: :refined,
     base_priority: :high,
     thresholds: [
       # HIGH derived with Fontana et al. (2015) on 20 Elixir repositories
@@ -36,7 +36,8 @@ defmodule Credo.Check.Smell.LowLevel.ComplexBranching do
       clauses is idiomatic and is the catalog's refactoring.
       """,
       params: [
-        cc_variant: "How CC is counted: `:credo` (as Credo's CyclomaticComplexity) or `:extended`."
+        cc_variant:
+          "How CC is counted: `:credo` (as Credo's CyclomaticComplexity) or `:extended`."
       ]
     ]
 

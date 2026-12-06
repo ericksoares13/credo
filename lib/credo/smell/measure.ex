@@ -36,7 +36,9 @@ defmodule Credo.Smell.Measure do
       @impl true
       def key, do: Keyword.fetch!(unquote(opts), :key)
       @impl true
-      def acronym, do: Keyword.get(unquote(opts), :acronym, key() |> Atom.to_string() |> String.upcase())
+      def acronym,
+        do: Keyword.get(unquote(opts), :acronym, key() |> Atom.to_string() |> String.upcase())
+
       @impl true
       def name, do: Keyword.fetch!(unquote(opts), :name)
       @impl true

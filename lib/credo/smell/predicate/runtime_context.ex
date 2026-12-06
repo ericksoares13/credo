@@ -22,7 +22,10 @@ defmodule Credo.Smell.Predicate.RuntimeContext do
 
     AST.in_def_body?(anc) and
       AST.enclosing_def(anc) |> AST.def?([:def, :defp]) and
-      not AST.inside?(anc, &match?({op, _, _} when op in [:quote, :unquote, :unquote_splicing], &1)) and
+      not AST.inside?(
+        anc,
+        &match?({op, _, _} when op in [:quote, :unquote, :unquote_splicing], &1)
+      ) and
       not config_file?(Unit.filename(unit))
   end
 
