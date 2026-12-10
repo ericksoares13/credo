@@ -5,9 +5,8 @@ defmodule Credo.Smell.Project do
     * from the nearest `mix.exs`: the `app:` name, the project namespace
       (`app` camelized) and whether the project is a **library** (it declares
       `package:` metadata for hex.pm) – predicate `LIB` of the review;
-    * a cross-file **module index** (module name → definitions) and the set of
-      names called inside guards, built from all source files analysed by a
-      project-wide check (`run_on_all: true`).
+    * a cross-file **module index** (module name → definitions), built from
+      all source files analysed by a project-wide check (`run_on_all: true`).
 
   When the source file has no `mix.exs` above it (e.g. benchmark snippets), the
   mix facts are `nil`/`false` and the index covers only that file.
@@ -90,45 +89,20 @@ defmodule Credo.Smell.Project do
   # ── Cross-file index ────────────────────────────────────────────────────
 
   @doc """
-  Builds the cross-file index from `[{filename, ast}]`:
-
-    * `:modules` – full module name (alias list) → list of
-      `%{filename, line, branch}` definitions;
-    * `:guard_calls` – local/remote function names called inside `when` guards.
+  Builds the cross-file index from `[{filename, ast}]`: `:modules` maps each
+  full module name (alias list) to its `%{filename, line, branch}` definitions.
   """
   def build_index(files) do
-    Enum.reduce(files, %{modules: %{}, guard_calls: MapSet.new()}, fn {filename, ast}, idx ->
-      modules =
+    modules =
+      Enum.reduce(files, %{}, fn {filename, ast}, acc ->
         ast
         |> AST.modules()
-        |> Enum.reduce(idx.modules, fn m, acc ->
+        |> Enum.reduce(acc, fn m, acc ->
           def_info = %{filename: filename, line: m.line, branch: m.branch}
           Map.update(acc, m.name, [def_info], &(&1 ++ [def_info]))
         end)
+      end)
 
-      %{idx | modules: modules, guard_calls: MapSet.union(idx.guard_calls, guard_calls(ast))}
-    end)
-  end
-
-  defp guard_calls(ast) do
-    ast
-    |> AST.collect(fn node, _ -> match?({:when, _, [_, _]}, node) end)
-    |> Enum.reduce(MapSet.new(), fn {{:when, _, [_head, guard]}, _}, acc ->
-      {_, acc} =
-        Macro.prewalk(guard, acc, fn node, acc ->
-          case node do
-            {name, _, args} when is_atom(name) and is_list(args) ->
-              {node, MapSet.put(acc, name)}
-
-            {{:., _, [_, name]}, _, args} when is_atom(name) and is_list(args) ->
-              {node, MapSet.put(acc, name)}
-
-            _ ->
-              {node, acc}
-          end
-        end)
-
-      acc
-    end)
+    %{modules: modules}
   end
 end

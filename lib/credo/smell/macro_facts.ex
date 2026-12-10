@@ -1,7 +1,6 @@
 defmodule Credo.Smell.MacroFacts do
   @moduledoc """
-  Shared facts about a `defmacro` for the *Unnecessary Macros* and
-  *Large Code Generation by Macros* measures: parameters, `quote` blocks and
+  Shared facts about a `defmacro` for the *Unnecessary Macros* measures: parameters, `quote` blocks and
   every `unquote` inside them with its position.
   """
 
@@ -111,22 +110,6 @@ defmodule Credo.Smell.MacroFacts do
 
       _ ->
         false
-    end)
-  end
-
-  @doc """
-  `true` when the unquote is evaluated conditionally or lazily: inside the
-  branches of `if`/`unless`/`case`/`cond`/`receive`/`with`/`try`/`for`, inside
-  `fn` or `&`, or on the right of `&&`, `||`, `and`, `or`. The condition of an
-  `if` and the subject of a `case` are evaluated eagerly and do not count.
-  """
-  def lazy_position?(%{ancestors: anc}) do
-    Enum.any?(anc, fn
-      {{op, _, args}, {:arg, i}} when op in [:if, :unless, :case] -> i == length(args) - 1
-      {{op, _, _}, _} when op in [:cond, :receive, :try, :for, :fn, :&] -> true
-      {{:with, _, args}, {:arg, i}} -> i > 0 or i == length(args) - 1
-      {{op, _, [_, _]}, {:arg, 1}} when op in [:&&, :||, :and, :or] -> true
-      _ -> false
     end)
   end
 end

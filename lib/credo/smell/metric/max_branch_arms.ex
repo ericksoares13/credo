@@ -5,9 +5,6 @@ defmodule Credo.Smell.Metric.MaxBranchArms do
   Largest number of arms of a single branching structure (`case`, `cond`,
   `receive` or the `else` of a `with`) in the function clause. Distinguishes
   "one `case` with 12 arms" from "12 `if`s spread around".
-
-  The structures are collected by `branching_structures/1` and the largest one
-  is reused by `IAR` and `RDP`.
   """
   use Credo.Smell.Metric,
     key: :mba,
@@ -16,21 +13,14 @@ defmodule Credo.Smell.Metric.MaxBranchArms do
     origin: :new,
     granularity: :function_clause
 
-  alias Credo.Smell.{AST, Unit}
+  alias Credo.Smell.AST
 
   @impl true
   def compute(unit) do
-    case largest(unit) do
-      nil -> 0
-      %{arms: arms} -> length(arms)
-    end
-  end
-
-  @doc "Largest branching structure of the unit (`%{kind, arms}`), or `nil`."
-  def largest(unit) do
-    Unit.get(unit, :largest_branching, fn u ->
-      u.node |> branching_structures() |> Enum.max_by(&length(&1.arms), fn -> nil end)
-    end)
+    unit.node
+    |> branching_structures()
+    |> Enum.map(&length(&1.arms))
+    |> Enum.max(fn -> 0 end)
   end
 
   @doc "Every `case`/`cond`/`receive`/`with-else` in `ast`, as `%{kind, arms}`."

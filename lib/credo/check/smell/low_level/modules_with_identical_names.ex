@@ -11,40 +11,28 @@ defmodule Credo.Check.Smell.LowLevel.ModulesWithIdenticalNames do
     explanations: [
       check: """
       Two modules with the same name cannot be loaded together: one silently
-      replaces the other (or a library module collides with client code).
+      replaces the other.
 
-      Strategies (review, section 4):
+      Strategies:
 
-          base    = NCL ≤ MID ∧ DIR
-          refined = DUP ∨ (LIB ∧ NNS ∧ NCL ≤ MID)
+          base    = NCL ≤ MID ∧ DIR      (research group criteria)
+          refined = DUP
 
-      `DUP` is the smell itself: the same fully qualified name defined twice
-      in the project (alternative definitions under `if`/`case` excluded).
-      The second term is the collision risk for libraries: a short name
-      outside the project namespace. `DIR` (directory mismatch) is kept only
-      in the base rule, as the review recommends treating it as a weak signal.
-
-      This check runs on all source files to build the module index.
+      `DUP` is the smell itself: the same fully qualified name (nesting
+      resolved) defined twice in the project; alternative definitions under
+      `if`/`case` are not duplicates. This check runs on all source files to
+      build the module index.
       """
     ]
 
   alias Credo.Smell.Metric.NameComponentLength
-
-  alias Credo.Smell.Predicate.{
-    DirectoryMismatch,
-    DuplicateModuleName,
-    LibraryProject,
-    NoNamespace
-  }
+  alias Credo.Smell.Predicate.{DirectoryMismatch, DuplicateModuleName}
 
   @impl Credo.Smell.Check
   def strategies do
-    short = metric(NameComponentLength, :<=, :mid)
-
     [
-      base: all([short, pred(DirectoryMismatch)]),
-      refined:
-        any([pred(DuplicateModuleName), all([pred(LibraryProject), pred(NoNamespace), short])])
+      base: all([metric(NameComponentLength, :<=, :mid), pred(DirectoryMismatch)]),
+      refined: pred(DuplicateModuleName)
     ]
   end
 
@@ -75,7 +63,7 @@ defmodule Credo.Check.Smell.LowLevel.ModulesWithIdenticalNames do
 
       "Module #{name} is defined more than once (#{where})."
     else
-      "Module #{name} has a short name outside the project namespace and may collide with client code."
+      "Module #{name} has a short name and its file does not follow the module name."
     end
   end
 end

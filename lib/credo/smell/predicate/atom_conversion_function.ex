@@ -7,8 +7,7 @@ defmodule Credo.Smell.Predicate.AtomConversionFunction do
   called directly, through a pipe or as a capture (`&String.to_atom/1`). It
   leaves out interpolated atoms (`:"user_\#{id}"`), `Module.concat/1,2` and
   JSON decoding with `keys: :atoms`, which the review lists as risks but the
-  ExSmell-Gold benchmark labels as smell-free in several examples. Used by the
-  `core` strategy so both readings can be compared.
+  ExSmell-Gold benchmark labels as smell-free in several examples.
   """
   use Credo.Smell.Predicate,
     key: :acf,

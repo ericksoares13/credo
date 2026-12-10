@@ -30,7 +30,7 @@ defmodule Credo.Smell.ProjectTest do
     assert %Project{namespace: "MyApp", library?: false} = Project.from_mix_ast(ast)
   end
 
-  test "indexes modules (nesting resolved) and guard calls across files" do
+  test "indexes modules across files, with nesting resolved" do
     {:ok, a} =
       Code.string_to_quoted(
         "defmodule A do\n defmodule B, do: nil\n def f(x) when is_even(x), do: x\nend"
@@ -42,6 +42,5 @@ defmodule Credo.Smell.ProjectTest do
 
     assert [%{filename: "a.ex"}, %{filename: "b.ex"}] = index.modules[[:A, :B]]
     assert [%{filename: "a.ex"}] = index.modules[[:A]]
-    assert MapSet.member?(index.guard_calls, :is_even)
   end
 end

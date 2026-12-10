@@ -3,8 +3,16 @@ defmodule Credo.Smell.StrategyTest do
 
   import Credo.Smell.Strategy
   alias Credo.Smell.{Strategy, Unit}
-  alias Credo.Smell.Metric.{CyclomaticComplexity, InlineArmRatio, LinesOfCode, MaxBranchArms}
-  alias Credo.Smell.Predicate.ResultDispatchPattern
+
+  alias Credo.Smell.Metric.{
+    CyclomaticComplexity,
+    ElseClauseCount,
+    ElseShapeCount,
+    LinesOfCode,
+    MaxBranchArms
+  }
+
+  alias Credo.Smell.Predicate.LogicInElseBody
 
   defmodule Five do
     use Credo.Smell.Metric,
@@ -31,15 +39,21 @@ defmodule Credo.Smell.StrategyTest do
   end
 
   test "renders the review's notation" do
-    expr =
+    cb =
       all([
         metric(LinesOfCode, :>=, :high),
         metric(CyclomaticComplexity, :>=, :high),
-        metric(MaxBranchArms, :>=, :mid),
-        any([metric(InlineArmRatio, :>=, :mid), pred(ResultDispatchPattern)])
+        metric(MaxBranchArms, :>=, :mid)
       ])
 
-    assert Strategy.to_string(expr) == "LOC ≥ HIGH ∧ CC ≥ HIGH ∧ MBA ≥ MID ∧ (IAR ≥ MID ∨ RDP)"
+    cewc =
+      any([
+        metric(ElseClauseCount, :>=, :high),
+        all([metric(ElseShapeCount, :>=, :mid), pred(LogicInElseBody)])
+      ])
+
+    assert Strategy.to_string(cb) == "LOC ≥ HIGH ∧ CC ≥ HIGH ∧ MBA ≥ MID"
+    assert Strategy.to_string(cewc) == "CEC ≥ HIGH ∨ (NES ≥ MID ∧ LEB)"
 
     assert Strategy.to_string(any([pred(Yes), all([pred(Yes), negate(pred(Yes))])])) ==
              "YES ∨ (YES ∧ ¬YES)"
