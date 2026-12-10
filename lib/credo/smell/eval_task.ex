@@ -15,6 +15,12 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
     * `--strategy` – a strategy of the check, or `all` (default) to compare them;
     * `--param key=value` – extra check parameter (repeatable), e.g.
       `--param nes_shape=coarse` or `--param cc_variant=extended`;
+    * `--markdown FILE` – writes the results table of the default strategy of
+      each check (or of every strategy, with `--strategy all`) as Markdown,
+      with the date and the commit; overwrite it on each run and compare
+      versions with `git diff`;
+    * `--history FILE` – appends one CSV line per check and strategy (date,
+      commit, counts and rates), to compare runs over time;
     * `--out` – directory where one CSV per check and strategy is written, with
       one line per unit (file, set, line, verdict and the value of every metric
       and predicate). Use it to inspect false negatives and false positives.
@@ -31,7 +37,15 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
   Examples with invalid syntax are skipped (as Credo cannot analyse them).
   """
 
-  @switches [dataset: :string, check: :string, strategy: :string, out: :string, param: :keep]
+  @switches [
+    dataset: :string,
+    check: :string,
+    strategy: :string,
+    out: :string,
+    param: :keep,
+    markdown: :string,
+    history: :string
+  ]
 
   @impl Mix.Task
   def run(argv) do
@@ -65,6 +79,98 @@ defmodule Mix.Tasks.Credo.Smells.Eval do
       end
 
     print_table(rows)
+
+    {{y, m, d}, _time} = :calendar.local_time()
+    stamp = %{date: Date.new!(y, m, d) |> Date.to_iso8601(), commit: commit()}
+
+    if path = opts[:markdown] do
+      selected =
+        if opts[:strategy],
+          do: rows,
+          else: Enum.filter(rows, &(&1.strategy == &1.check.param_defaults()[:strategy]))
+
+      File.write!(path, markdown(selected, stamp, files))
+      Mix.shell().info("\nResults written to #{path}")
+    end
+
+    if path = opts[:history], do: append_history(path, rows, stamp)
+  end
+
+  # short commit hash; "-dirty" when lib/ has uncommitted changes, so results
+  # are never attributed to a commit that does not contain the code evaluated
+  defp commit do
+    case System.cmd("git", ["rev-parse", "--short", "HEAD"], stderr_to_stdout: true) do
+      {sha, 0} ->
+        {status, _} =
+          System.cmd("git", ["status", "--porcelain", "--", "lib"], stderr_to_stdout: true)
+
+        String.trim(sha) <> if(String.trim(status) == "", do: "", else: "-dirty")
+
+      _ ->
+        "unknown"
+    end
+  rescue
+    _ -> "unknown"
+  end
+
+  defp short_name(check),
+    do: check |> inspect() |> String.replace_prefix("Credo.Check.Smell.", "")
+
+  defp markdown(rows, stamp, files) do
+    header = """
+    # Resultados no ExSmell-Gold
+
+    Gerado por `mix credo.smells.eval --markdown` em #{stamp.date}, commit `#{stamp.commit}`.
+    #{map_size(files.by_path)} exemplos com sintaxe válida (#{files.skipped} ignorados por sintaxe inválida).
+
+    Contagem por arquivo: **TP** = positivos do smell em que o check dispara; **FP** =
+    exemplos `smell_free` em que dispara; **precisão** = TP / (TP + FP); **F1** = média
+    harmônica de precisão e recall; **cross-FP** = disparos nos exemplos dos outros
+    smells (informativo; **prec(all)** os conta como FP). Ver `SMELLS.md`.
+
+    | Smell | Estratégia | Regra | Recall | FP | Precisão | F1 | Cross-FP | Prec(all) |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    """
+
+    body =
+      Enum.map_join(rows, "\n", fn r ->
+        "| #{r.check.smell()} | #{r.strategy} | #{r.rule} | #{r.tp}/#{r.tp + r.fn} | #{r.fp}/#{r.sf} | " <>
+          "#{pct(r.precision)} | #{pct(r.f1)} | #{r.xfp}/#{r.other} | #{pct(r.precision_all)} |"
+      end)
+
+    header <> body <> "\n"
+  end
+
+  @history_header "date,commit,check,strategy,tp,positives,fp,smell_free,cross_fp,others,recall,precision,f1,precision_all\n"
+
+  defp append_history(path, rows, stamp) do
+    unless File.exists?(path), do: File.write!(path, @history_header)
+
+    lines =
+      Enum.map_join(rows, "", fn r ->
+        Enum.join(
+          [
+            stamp.date,
+            stamp.commit,
+            short_name(r.check),
+            r.strategy,
+            r.tp,
+            r.tp + r.fn,
+            r.fp,
+            r.sf,
+            r.xfp,
+            r.other,
+            Float.round(r.recall, 4),
+            Float.round(r.precision, 4),
+            Float.round(r.f1, 4),
+            Float.round(r.precision_all, 4)
+          ],
+          ","
+        ) <> "\n"
+      end)
+
+    File.write!(path, lines, [:append])
+    Mix.shell().info("History appended to #{path}")
   end
 
   @doc false

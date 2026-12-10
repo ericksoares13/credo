@@ -92,6 +92,54 @@ Para escolher outra estratégia ou outros limiares, no `.credo.exs`:
 
 ## Avaliação no ExSmell-Gold
 
+Os resultados da versão atual ficam em **`RESULTS.md`** e o histórico de todas
+as rodadas em **`results_history.csv`** (uma linha por smell e estratégia, com
+data e commit). A cada mudança nas regras: commit do código, depois
+
+```sh
+mix credo.smells.eval --dataset ../elixir-code-smells-detection/ExSmell-Gold-main \
+  --markdown RESULTS.md --history results_history.csv
+```
+
+e commit dos dois arquivos. O `git diff` do `RESULTS.md` mostra o efeito da
+mudança; o CSV permite comparar qualquer par de versões. Se o código avaliado
+tiver mudanças não commitadas, o commit aparece como `<hash>-dirty`.
+
+### Como os números são calculados
+
+Contagem **por arquivo** (um arquivo com vários avisos conta uma vez; não se
+verifica se o aviso cai na linha do smell):
+
+| Medida | Definição |
+|---|---|
+| TP | positivos do smell (pasta dele no ExSmell-Gold) em que o check dispara pelo menos uma vez |
+| FN | positivos em que não dispara |
+| FP | exemplos `smell_free` em que dispara |
+| Recall | TP / (TP + FN) |
+| Precisão | TP / (TP + FP) |
+| F1 | 2 × precisão × recall / (precisão + recall) |
+| Cross-FP | disparos nos exemplos dos outros smells; informativo, pois um exemplo pode conter mais de um smell |
+| Prec(all) | TP / (TP + FP + cross-FP) |
+
+A precisão depende da proporção do dataset (50 positivos contra 1.696
+negativos) e não se transfere diretamente para código real.
+
+### Limiares a calibrar
+
+| Métrica | Smell | Limiar | Origem do valor |
+|---|---|---|---|
+| LOC | Complex Branching | HIGH = 33 | Fontana (20 repositórios) |
+| CC | Complex Branching | HIGH = 8 | Fontana (20 repositórios) |
+| CEC | Complex else | HIGH = 5 | Fontana (20 repositórios) |
+| MBA | Complex Branching | MID = 4 | **valor inicial** |
+| NES | Complex else | MID = 2 | **valor inicial** |
+| NDK | Accessing Non-Existent Fields | MID = 2 | **valor inicial** |
+| NRS | Alternative Return Types | MID = 2 | **valor inicial** |
+| NUS | Working with Invalid Data | MID = 2 | **valor inicial** |
+| NCL | Modules with Identical Names (só base) | MID = 2 | grupo |
+
+Outros comandos:
+
 ```sh
 mix credo.smells.eval --dataset ../elixir-code-smells-detection/ExSmell-Gold-main
 mix credo.smells.eval --check ComplexElse
