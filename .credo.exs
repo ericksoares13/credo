@@ -170,7 +170,14 @@
           {Credo.Check.Smell.LowLevel.ComplexElseClausesInWith, []},
           {Credo.Check.Smell.LowLevel.DynamicAtomCreation, []},
           {Credo.Check.Smell.LowLevel.ModulesWithIdenticalNames, []},
-          {Credo.Check.Smell.LowLevel.UnnecessaryMacros, []}
+          {Credo.Check.Smell.LowLevel.UnnecessaryMacros, []},
+          {Credo.Check.Smell.LowLevel.AccessingNonExistentMapStructFields, []},
+          {Credo.Check.Smell.LowLevel.AlternativeReturnTypes, []},
+          {Credo.Check.Smell.LowLevel.WorkingWithInvalidData, []},
+          {Credo.Check.Smell.Design.CompileTimeGlobalConfiguration, []},
+          {Credo.Check.Smell.Design.UsingAppConfigurationForLibraries, []},
+          {Credo.Check.Smell.Design.DataManipulationByMigration, []},
+          {Credo.Check.Smell.Design.UsingExceptionsForControlFlow, []}
         ],
         disabled: [
           #

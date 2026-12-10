@@ -20,24 +20,26 @@ hipóteses para a avaliação em código real.
 lib/credo/smell/
   ast.ex            helpers genéricos de AST (percurso com ancestrais, cabeça × corpo de def, LOC, módulos aninhados...)
   measure.ex        behaviour comum: Credo.Smell.Metric e Credo.Smell.Predicate
-  metric/*.ex       uma métrica por arquivo (LOC, CC, MBA, CEC, NES, NCL)
-  predicate/*.ex    um predicado por arquivo (LEB, ATC, ACF, BND, DUP, DIR, LIB, VAL, GEN, CTX e as regras base DAC₀, UM₀)
+  metric/*.ex       uma métrica por arquivo
+  predicate/*.ex    um predicado por arquivo (inclui os das regras base do grupo, com índice ₀)
   strategy.ex       composição ∧/∨/¬, limiares simbólicos, avaliação com o valor de cada medida
   check.ex          `use Credo.Smell.Check`: monta um check do Credo a partir das estratégias
-  project.ex        fatos do projeto (mix.exs: app, namespace, LIB) e índice entre arquivos
+  project.ex        fatos do projeto (mix.exs: app, namespace) e índice entre arquivos (módulos, funções com raise)
+  app_env.ex, flow.ex, options.ex, map_access.ex, migration.ex, ...  fatos compartilhados por várias medidas
   unit.ex           a unidade avaliada (cláusula de função, with, chamada, módulo, defmacro...)
   eval_task.ex      mix credo.smells.eval
 lib/credo/check/smell/
-  low_level/        smells de low-level concerns (lote 1)
-  design/           (próximos lotes)
+  low_level/        smells de low-level concerns
+  design/           smells design-related
   traditional/      (próximos lotes)
 ```
 
 Cada métrica e predicado declara a **sigla**, o **nome**, a **origem**
 (`:traditional`, `:group` ou `:new`, como nas tabelas da revisão) e a
 **granularidade**, e documenta no `@moduledoc` como é calculado. Assim uma
-medida criada para um smell pode ser reutilizada por outro (por exemplo, `LIB`,
-que diz se o projeto é biblioteca, é usado no lote 2).
+medida criada para um smell pode ser reutilizada por outro (por exemplo, `ENV`
+serve a *Compile-time Global Configuration* e a *Using App Configuration for
+Libraries*).
 
 Um check declara as estratégias e as unidades que avalia:
 
@@ -176,9 +178,87 @@ vez). São hipóteses para a avaliação em código real:
   base de *Modules with Identical Names* = `NCL ≤ MID ∧ DIR`. Devem ser
   trocadas pela regra exata do grupo, se houver.
 
+## Lote 2: regras e resultados
+
+| Smell | Regra do grupo (base) | Regra refinada (padrão) |
+|---|---|---|
+| Accessing Non-Existent Map/Struct Fields | DAA₀ | NDK ≥ MID ∧ BRK ∧ ¬NIL |
+| Alternative Return Types | OPT ∧ ART₀ | OPT ∧ NRS ≥ MID |
+| Working with Invalid Data | WID₀ | NUS ≥ MID ∧ ¬NBD |
+| Compile-time Global Configuration | ENV ∧ ATTR | ENV ∧ CT |
+| Using App Configuration for Libraries | ENV ∧ ¬BOOT | ENV ∧ ¬BOOT ∧ OWN |
+| Data Manipulation by Migration | MIG ∧ STR ∧ WRT₀ | MIG ∧ STR ∧ WRT |
+| Using Exceptions for Control-flow | RCALL₀ ∧ SWL | RCALL ∧ SWL |
+
+| Smell | Base: recall / FP | Refinada: recall / FP | Refinada: precisão / F1 |
+|---|---|---|---|
+| Accessing Non-Existent Map/Struct Fields | 0/31 / 0 | 31/31 / 19 | 62,0% / 76,5% |
+| Alternative Return Types | 0/50 / 0 | 35/50 / 0 | 100% / 82,4% |
+| Working with Invalid Data | 50/50 / 1100 | 40/50 / 81 | 33,1% / 46,8% |
+| Compile-time Global Configuration | 50/50 / 0 | 50/50 / 0 | 100% / 100% |
+| Using App Configuration for Libraries | 50/50 / 19 | 49/50 / 11 | 81,7% / 89,1% |
+| Data Manipulation by Migration | 0/50 / 0 | 50/50 / 0 | 100% / 100% |
+| Using Exceptions for Control-flow | 50/50 / 0 | 50/50 / 0 | 100% / 100% |
+
+Accessing Non-Existent Map/Struct Fields tem só 31 positivos com sintaxe
+válida (19 dos 50 não compilam). As regras base de *Compile-time Global
+Configuration*, *Using App Configuration for Libraries* e *Using Exceptions for
+Control-flow* reproduzem os resultados do plugin do grupo.
+
+### Métricas e predicados do lote 2
+
+| Sigla | Tipo | Origem | Significado |
+|---|---|---|---|
+| NDK | métrica | nova | chaves distintas lidas com acesso dinâmico sobre a mesma variável na cláusula (MID = 2, valor inicial) |
+| BRK | predicado | nova | o acesso usa colchetes (`var[:key]`), não `Map.get/2` |
+| NIL | predicado | nova | o acesso é o lado esquerdo de `||` (ausência tratada) |
+| OPT | predicado | grupo | a função recebe opções ou flag (`\\ []`, `\\ false`, guarda `is_list`, uso em `Keyword.*`) |
+| NRS | métrica | nova | formas distintas devolvidas por um desvio, em posição de retorno, cuja condição lê uma opção (MID = 2) |
+| NUS | métrica | nova | parâmetros sem validação que chegam a código sensível a tipo (MID = 2, valor inicial) |
+| NBD | predicado | nova | a função é callback (`@impl`) |
+| ENV | predicado | grupo | leitura de `Application.fetch_env!/fetch_env/get_env/get_all_env` |
+| CT | predicado | nova | a leitura roda na compilação: valor de `@attr`, corpo do módulo, `defmacro` fora do `quote` (fora de `config/` e `mix.exs`) |
+| BOOT | predicado | grupo (ampliado) | `start/2`, `init/1`, `child_spec/1` ou módulo `Mix.Tasks.*` |
+| OWN | predicado | nova | lê a configuração da própria biblioteca (átomo = namespace em snake_case ou `app:` do `mix.exs`) |
+| MIG, STR | predicado | grupo | módulo com `use Ecto.Migration`; mudança de schema (inclui SQL classificado pela primeira palavra-chave) |
+| WRT | predicado | grupo (ampliado) | escrita de dados também em `defp` chamadas pelos callbacks, `repo()`, `query!` e SQL de escrita |
+| RCALL | predicado | grupo (ampliado) | o corpo protegido chama função do projeto que tem `raise` (índice entre arquivos) |
+| SWL | predicado | grupo | alguma cláusula do `rescue` não relança |
+| DAA₀, ART₀, WID₀, ATTR, WRT₀, RCALL₀ | — | grupo | usados só nas regras base |
+
+### O que ficou de fora e por quê
+
+| Smell | Item da revisão | Motivo |
+|---|---|---|
+| Accessing Non-Existent Fields | PM, ML, DOT, FKS (forma fixa) | 2 TP para 22 FP |
+| Accessing Non-Existent Fields | KW (keyword/opts) | sem efeito depois de BRK e NIL |
+| Alternative Return Types | OBR separado, SPU (typespec) | OBR foi incorporado ao NRS; SPU não implementado |
+| Working with Invalid Data | NUS ≥ LOW | 561 FP; com MID, 81 |
+| Compile-time Global Configuration | CFG separado | incorporado ao CT |
+| Using App Configuration for Libraries | OVR, LIB | OVR tira 1 FP; LIB nunca dispara no benchmark |
+| Using Exceptions for Control-flow | lado de quem define (RCB, BANG, NOALT, RCS, LIB) | a regra do grupo já tem 100%; a ampliação para o projeto inteiro resolve a limitação de mesmo arquivo |
+
+### Achados do lote 2
+
+- **Regras base com recall 0:** o grupo não tinha a regra exata de três smells,
+  e as interpretações não pegam nada: `case opts[:atom]` não aparece (os
+  positivos fazem `x = Keyword.get(opts, ...)` e depois `case x`); nenhuma
+  migration escreve dados direto em `change/up/down` (sempre num `defp`); e
+  `struct[:atom]` sobre variável casada com struct não ocorre.
+- **Alternative Return Types:** os 15 FN devolvem valores cujo tipo só se
+  conhece com análise de fluxo (variável vinda de outra função), ou mudam só o
+  *significado* do valor (`{:ok, binário}` × `{:ok, caminho}`). Duas regras
+  evitaram FP: `:ok | {:error, _}` e tuplas de status OTP (`{:stop, _}`)
+  contam como uma forma só, mas `:ok` e `{:ok, valor}` são formas diferentes.
+- **Working with Invalid Data:** é o smell com pior precisão (33%). Quase toda
+  função pública repassa a entrada sem guarda. Com `NUS ≥ 3` a precisão vai a
+  58%, mas o recall cai para 50%.
+- **Accessing Non-Existent Fields:** os FP restantes são quase todos
+  `config[...]` e `opts[...]` lidos campo a campo.
+
 ## Próximos passos
 
-- Lotes 2–4 da revisão (17 smells), com o mesmo critério de regras enxutas.
-- Recalibrar `MBA` e `NES` pelo método de Fontana sobre os 20 repositórios
-  (hoje são valores iniciais).
+- Lotes 3 e 4 da revisão (10 smells), com o mesmo critério de regras enxutas.
+- Recalibrar `MBA`, `NES`, `NDK`, `NRS` e `NUS` pelo método de Fontana sobre
+  os 20 repositórios (hoje são valores iniciais).
 - Avaliar em código real (pacotes do hex.pm) com rotulagem manual dos alertas.

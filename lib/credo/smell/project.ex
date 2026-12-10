@@ -89,8 +89,11 @@ defmodule Credo.Smell.Project do
   # ── Cross-file index ────────────────────────────────────────────────────
 
   @doc """
-  Builds the cross-file index from `[{filename, ast}]`: `:modules` maps each
-  full module name (alias list) to its `%{filename, line, branch}` definitions.
+  Builds the cross-file index from `[{filename, ast}]`:
+
+    * `:modules` – each full module name (alias list) → its
+      `%{filename, line, branch}` definitions;
+    * `:raisers` – `{module, function}` pairs whose body contains `raise`.
   """
   def build_index(files) do
     modules =
@@ -103,6 +106,28 @@ defmodule Credo.Smell.Project do
         end)
       end)
 
-    %{modules: modules}
+    raisers = files |> Enum.flat_map(fn {_f, ast} -> raisers(ast) end) |> MapSet.new()
+
+    %{modules: modules, raisers: raisers}
+  end
+
+  @doc "`{module, function}` pairs of `ast` whose clause bodies contain `raise`."
+  def raisers(ast) do
+    ast
+    |> AST.modules()
+    |> Enum.flat_map(fn m ->
+      {:defmodule, _, [_, [{:do, body} | _]]} = m.node
+
+      body
+      |> Macro.prewalk(fn
+        {:defmodule, _, _} -> nil
+        n -> n
+      end)
+      |> AST.collect(fn n, _ -> AST.def?(n, [:def, :defp]) end)
+      |> Enum.filter(fn {d, _} ->
+        AST.any?(AST.def_body(d), &match?({:raise, _, [_ | _]}, &1))
+      end)
+      |> Enum.map(fn {d, _} -> {m.name, AST.def_name(d)} end)
+    end)
   end
 end
