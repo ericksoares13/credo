@@ -1,6 +1,6 @@
 # Resultados no ExSmell-Gold
 
-Gerado por `mix credo.smells.eval --markdown` em 2026-12-09, commit `7795225d`.
+Gerado por `mix credo.smells.eval --markdown` em 2026-12-10, commit `e188f280`.
 3423 exemplos com sintaxe válida (77 ignorados por sintaxe inválida).
 
 Contagem por arquivo: **TP** = positivos do smell em que o check dispara; **FP** =
@@ -22,3 +22,8 @@ smells (informativo; **prec(all)** os conta como FP). Ver `SMELLS.md`.
 | Using App Configuration for Libraries | refined | ENV ∧ ¬BOOT ∧ OWN | 49/50 | 11/1696 | 81.7% | 89.1% | 13/1677 | 67.1% |
 | Data Manipulation by Migration | refined | MIG ∧ STR ∧ WRT | 50/50 | 0/1696 | 100.0% | 100.0% | 0/1677 | 100.0% |
 | Using Exceptions for Control-flow | refined | RCALL ∧ SWL | 50/50 | 0/1696 | 100.0% | 100.0% | 0/1677 | 100.0% |
+| Complex Extractions in Clauses | refined | MIX ∧ CXC ≥ MID | 50/50 | 9/1696 | 84.7% | 91.7% | 32/1677 | 54.9% |
+| Code Organization by Process | refined | GS ∧ ¬RTP ∧ PHR ≥ HIGH | 50/50 | 8/1696 | 86.2% | 92.6% | 3/1677 | 82.0% |
+| Unsupervised Process | refined | LONG ∧ ¬SUP | 50/50 | 2/1696 | 96.2% | 98.0% | 59/1677 | 45.0% |
+| Large Code Generation by Macros | refined | QS ≥ MID ∧ ILQ ≥ LOW | 50/50 | 0/1696 | 100.0% | 100.0% | 0/1677 | 100.0% |
+| Untested Polymorphic Behaviors | refined | COE | 24/50 | 9/1696 | 72.7% | 57.8% | 84/1677 | 20.5% |
