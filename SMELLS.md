@@ -137,6 +137,10 @@ negativos) e não se transfere diretamente para código real.
 | NRS | Alternative Return Types | MID = 2 | **valor inicial** |
 | NUS | Working with Invalid Data | MID = 2 | **valor inicial** |
 | NCL | Modules with Identical Names (só base) | MID = 2 | grupo |
+| CXC | Complex Extractions in Clauses | MID = 10 | **ajustado ao benchmark** |
+| PHR | Code Organization by Process | HIGH = 0,8 | **valor inicial** |
+| QS | Large Code Generation by Macros | MID = 150 | **valor inicial** (insensível entre 50 e 200) |
+| ILQ | Large Code Generation by Macros | LOW = 1 | mínimo (há lógica ou não) |
 
 Outros comandos:
 
@@ -304,9 +308,67 @@ Control-flow* reproduzem os resultados do plugin do grupo.
 - **Accessing Non-Existent Fields:** os FP restantes são quase todos
   `config[...]` e `opts[...]` lidos campo a campo.
 
+## Lote 3: regras e resultados
+
+| Smell | Regra do grupo (base) | Regra refinada (padrão) |
+|---|---|---|
+| Complex Extractions in Clauses | CXC ≥ MID ∨ NC ≥ MID | MIX ∧ CXC ≥ MID |
+| Code Organization by Process | GS ∧ ¬RTP ∧ SNC | GS ∧ ¬RTP ∧ PHR ≥ HIGH |
+| Unsupervised Process | PST ∧ ¬CHL₀ | PST ∧ LONG ∧ ¬SUP |
+| Large Code Generation by Macros | QS ≥ HIGH ∧ GDC ≥ LOW | QS ≥ MID ∧ ILQ ≥ LOW |
+| Untested Polymorphic Behaviors | UPB₀ | COE |
+
+Resultados atuais em `RESULTS.md`.
+
+### Métricas e predicados do lote 3
+
+| Sigla | Tipo | Origem | Significado |
+|---|---|---|---|
+| CXC | métrica | grupo (soma por função: nova) | extrações na cabeça usadas só no corpo, somadas nas cláusulas (MID = 10, **ajustado ao benchmark**) |
+| MIX | predicado | nova | alguma cláusula também seleciona pela cabeça (variável da guarda ou literal no padrão) |
+| NC | métrica | grupo | nº de cláusulas (só na base; MID = 3, valor inicial) |
+| GS | predicado | grupo | módulo com `use GenServer` e `handle_call/3` |
+| RTP | predicado | grupo (ampliado) | usa propriedade de runtime: `handle_info`, `handle_continue`, `terminate`, timers, monitores |
+| PHR | métrica | nova | fração dos `handle_call`/`handle_cast` que não mudam o estado nem têm efeito colateral (HIGH = 0,8, valor inicial) |
+| SNC | predicado | grupo | todos os `handle_call`/`handle_cast` devolvem o estado recebido (só na base) |
+| PST | unidade | grupo | chamada que inicia processo: `GenServer/Agent/Task.start*`, `spawn*` |
+| LONG | predicado | nova | processo de vida longa: GenServer, Agent, ou Task/spawn com `receive` |
+| SUP | predicado | nova | iniciável por supervisor: `start_link` em módulo com `use GenServer`, função nomeada em child spec, dentro de `DynamicSupervisor`/`Task.Supervisor`; ou arquivo de teste/script |
+| CHL₀ | predicado | grupo | o módulo aparece numa lista `children` do mesmo arquivo (só na base) |
+| QS | métrica | grupo | tamanho dos blocos `quote` em nós da AST (MID = 150, HIGH = 400, valores iniciais) |
+| GDC | métrica | grupo | `def` gerados dentro do `quote` (só na base) |
+| ILQ | métrica | nova | `if`/`unless`/`case`/`cond`/`with`/`raise`/`Enum.*` no `quote`, fora de `def` gerado (LOW = 1) |
+| COE | predicado | nova | parâmetro sem tipo convertido por protocolo (`to_string`, interpolação) e usado como string (`String.*`, `<>`), direto, por variável ou por uma função local |
+| UPB₀ | predicado | grupo | parâmetro sem tipo chega a despacho de protocolo, lista do grupo com `inspect/1` (só na base) |
+
+### O que ficou de fora e por quê
+
+| Smell | Item da revisão | Motivo |
+|---|---|---|
+| Complex Extractions | NC, NA, REP | com o CXC somado nas cláusulas, NC ≥ 2 ou ≥ 3 dá o mesmo resultado |
+| Code Organization | WRAP (API só repassa) | tira 4 FP mas perde 2 positivos; seria o 4º item |
+| Unsupervised Process | TST separado, MANY | TST incorporado ao SUP; MANY é severidade |
+| Large Code Generation | DLG, NI, GV | DLG implícito (quote que delega tem ILQ = 0); NI/GV dependem de projeto inteiro |
+| Untested Polymorphic | PDISP (despacho), DOC | PDISP sozinho: 731 FP (por causa de `Enum.*`); variante só `to_string` explícito: 28/50 e 37 FP |
+
+### Achados do lote 3
+
+- **Complex Extractions:** todo positivo tem CXC ≥ 11; o limiar 10 saiu dessa
+  distribuição e é o primeiro a recalibrar.
+- **Code Organization:** 11 positivos *leem* o estado (configuração carregada
+  no `init`) mas nunca o alteram. A revisão já apontava esse caso; o PHR
+  passou a aceitar leitura. Contar também `handle_cast` eliminou os FP de
+  servidores que mudam o estado só por cast.
+- **Large Code Generation:** o QS quase não pesa (qualquer MID entre 50 e 200
+  dá o mesmo resultado); quem separa é o ILQ. A regra do grupo pega 3/50
+  porque os positivos não geram `def` no `quote`, como no exemplo do catálogo.
+- **Untested Polymorphic:** o mais fraco do lote (24/50). Muitos positivos
+  só convertem e devolvem o texto, ou interpolam; nesses casos a conversão é o
+  próprio uso idiomático, e a regra não tem como separar.
+
 ## Próximos passos
 
-- Lotes 3 e 4 da revisão (10 smells), com o mesmo critério de regras enxutas.
-- Recalibrar `MBA`, `NES`, `NDK`, `NRS` e `NUS` pelo método de Fontana sobre
-  os 20 repositórios (hoje são valores iniciais).
+- Lote 4 da revisão (5 smells), com o mesmo critério de regras enxutas.
+- Recalibrar pelo método de Fontana sobre os 20 repositórios os limiares que
+  hoje são valores iniciais ou ajustados ao benchmark (ver tabela de limiares).
 - Avaliar em código real (pacotes do hex.pm) com rotulagem manual dos alertas.

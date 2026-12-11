@@ -177,7 +177,12 @@
           {Credo.Check.Smell.Design.CompileTimeGlobalConfiguration, []},
           {Credo.Check.Smell.Design.UsingAppConfigurationForLibraries, []},
           {Credo.Check.Smell.Design.DataManipulationByMigration, []},
-          {Credo.Check.Smell.Design.UsingExceptionsForControlFlow, []}
+          {Credo.Check.Smell.Design.UsingExceptionsForControlFlow, []},
+          {Credo.Check.Smell.Design.ComplexExtractionsInClauses, []},
+          {Credo.Check.Smell.Design.CodeOrganizationByProcess, []},
+          {Credo.Check.Smell.Design.UnsupervisedProcess, []},
+          {Credo.Check.Smell.Design.LargeCodeGenerationByMacros, []},
+          {Credo.Check.Smell.Design.UntestedPolymorphicBehaviors, []}
         ],
         disabled: [
           #
