@@ -1,6 +1,6 @@
 # Resultados no ExSmell-Gold
 
-Gerado por `mix credo.smells.eval --markdown` em 2026-12-10, commit `e188f280`.
+Gerado por `mix credo.smells.eval --markdown` em 2026-12-10, commit `a027ae08`.
 3423 exemplos com sintaxe válida (77 ignorados por sintaxe inválida).
 
 Contagem por arquivo: **TP** = positivos do smell em que o check dispara; **FP** =
@@ -27,3 +27,8 @@ smells (informativo; **prec(all)** os conta como FP). Ver `SMELLS.md`.
 | Unsupervised Process | refined | LONG ∧ ¬SUP | 50/50 | 2/1696 | 96.2% | 98.0% | 59/1677 | 45.0% |
 | Large Code Generation by Macros | refined | QS ≥ MID ∧ ILQ ≥ LOW | 50/50 | 0/1696 | 100.0% | 100.0% | 0/1677 | 100.0% |
 | Untested Polymorphic Behaviors | refined | COE | 24/50 | 9/1696 | 72.7% | 57.8% | 84/1677 | 20.5% |
+| "Use" Instead of "Import" | refined | NOPT ∧ PROP ∧ ¬NEED | 49/49 | 0/1696 | 100.0% | 100.0% | 0/1678 | 100.0% |
+| Agent Obsession | refined | ADA ≥ MID | 50/50 | 0/1696 | 100.0% | 100.0% | 0/1677 | 100.0% |
+| GenServer Envy | refined | AWK ∨ PRL | 50/50 | 2/1696 | 96.2% | 98.0% | 22/1677 | 67.6% |
+| Unrelated Multi-Clause Function | refined | ¬CBK ∧ NTY ≥ MID ∧ MCS ≥ MID | 47/50 | 0/1696 | 100.0% | 96.9% | 0/1677 | 100.0% |
+| Large Messages | refined | VOL ∨ LOAD | 47/50 | 14/1696 | 77.0% | 84.7% | 19/1677 | 58.8% |
