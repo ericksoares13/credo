@@ -182,7 +182,12 @@
           {Credo.Check.Smell.Design.CodeOrganizationByProcess, []},
           {Credo.Check.Smell.Design.UnsupervisedProcess, []},
           {Credo.Check.Smell.Design.LargeCodeGenerationByMacros, []},
-          {Credo.Check.Smell.Design.UntestedPolymorphicBehaviors, []}
+          {Credo.Check.Smell.Design.UntestedPolymorphicBehaviors, []},
+          {Credo.Check.Smell.Design.UseInsteadOfImport, []},
+          {Credo.Check.Smell.Design.AgentObsession, []},
+          {Credo.Check.Smell.Design.GenServerEnvy, []},
+          {Credo.Check.Smell.Design.UnrelatedMultiClauseFunction, []},
+          {Credo.Check.Smell.Design.LargeMessages, []}
         ],
         disabled: [
           #

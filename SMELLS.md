@@ -141,6 +141,9 @@ negativos) e não se transfere diretamente para código real.
 | PHR | Code Organization by Process | HIGH = 0,8 | **valor inicial** |
 | QS | Large Code Generation by Macros | MID = 150 | **valor inicial** (insensível entre 50 e 200) |
 | ILQ | Large Code Generation by Macros | LOW = 1 | mínimo (há lógica ou não) |
+| MCS | Unrelated Multi-Clause Function | MID = 10 | **ajustado ao benchmark** (8 a 13 dão o mesmo resultado) |
+| ADA | Agent Obsession | MID = 2 | revisão |
+| NTY | Unrelated Multi-Clause Function | MID = 2 | revisão |
 
 Outros comandos:
 
@@ -366,9 +369,64 @@ Resultados atuais em `RESULTS.md`.
   só convertem e devolvem o texto, ou interpolam; nesses casos a conversão é o
   próprio uso idiomático, e a regra não tem como separar.
 
+## Lote 4: regras e resultados
+
+| Smell | Regra do grupo (base) | Regra refinada (padrão) |
+|---|---|---|
+| "Use" Instead of "Import" | UII₀ | NOPT ∧ PROP ∧ ¬NEED |
+| Agent Obsession | AOF ≥ MID | ADA ≥ MID |
+| GenServer Envy | AIO ∨ PRL | AWK ∨ PRL |
+| Unrelated Multi-Clause Function | GNM ∧ NTY ≥ MID | ¬CBK ∧ NTY ≥ MID ∧ MCS ≥ MID |
+| Large Messages | VOL₀ | VOL ∨ LOAD |
+
+Resultados atuais em `RESULTS.md`.
+
+### Métricas e predicados do lote 4
+
+| Sigla | Tipo | Origem | Significado |
+|---|---|---|---|
+| NOPT | predicado | grupo | o `__using__/1` ignora as opções |
+| PROP | predicado | grupo (ampliado) | o `quote` injeta `import`, `require` ou `alias` (o grupo: só `import`) |
+| NEED | predicado | grupo (ampliado) | o `__using__` precisa de `use`: injeta `use`, `@behaviour`, `@before_compile`, `@after_compile`, `@on_definition`, `@impl`, `defoverridable`, `Module.register_attribute`, ou lê `__CALLER__` |
+| ADA | métrica | nova | módulos (fora testes) que acessam Agent diretamente sem serem donos dele (MID = 2) |
+| AOF | métrica | grupo | módulos que acessam o mesmo Agent registrado por nome (só na base) |
+| AWK | predicado | nova | a função passada ao Agent faz trabalho próprio: efeito colateral ou chamada a módulo fora dos módulos de dados da stdlib |
+| AIO | predicado | grupo | a função passada ao Agent faz I/O (só na base) |
+| PRL | predicado | nova (amplia o grupo) | `Task`/`spawn*` inicia função com laço recursivo de `receive` |
+| NTY | métrica | grupo | tipos de struct distintos nas cabeças das cláusulas (MID = 2) |
+| MCS | métrica | nova | tamanho médio das cláusulas em linhas (MID = 10, **ajustado ao benchmark**) |
+| CBK | predicado | nova | callback (`@impl` ou nome de callback OTP/Phoenix) |
+| GNM | predicado | grupo | nome com verbo genérico (`process`, `handle`, `run`...) (só na base) |
+| VOL | predicado | grupo (lista revista) | valor enviado é coleção construída aqui (`Enum`, `for`, `Repo.all`), também via uma função local |
+| LOAD | predicado | nova | valor enviado foi carregado de outro módulo da aplicação, também via uma função local |
+
+### O que ficou de fora e por quê
+
+| Smell | Item da revisão | Motivo |
+|---|---|---|
+| "Use" Instead of "Import" | XDEF (`def` injetado sem equivalente) | os positivos injetam `def` que não existem fora do `quote`; XDEF derrubaria o recall |
+| Agent Obsession | AOF, NWS, RAW | nenhum positivo usa Agent registrado por nome (o Agent circula como `pid`); ADA sozinho separa |
+| GenServer Envy | NST, ALC, REF | NST perderia positivos que usam o estado e chamam serviços; ALC e REF não foram necessários |
+| Unrelated Multi-Clause | CVO, CMT | CVO não separa (FP com cláusulas de uma linha têm CVO de 0 a 1); CMT separa por artefato: os exemplos `smell_free` não têm nenhum comentário |
+| Large Messages | DUMP, BIN, FRQ | BIN embutido no LOAD; DUMP e FRQ não foram necessários |
+
+### Achados do lote 4
+
+- **Unrelated Multi-Clause:** os 1.750 exemplos `smell_free` não têm nenhum
+  comentário, e os positivos comentam cada cláusula. Qualquer regra com
+  comentários atinge 100% por artefato do dataset.
+- **Agent Obsession:** todo positivo tem 3 ou mais módulos acessando o Agent
+  sem serem donos dele; nenhum exemplo limpo tem um sequer.
+- **Large Messages:** o exemplo do catálogo (enviar um parâmetro recebido) não
+  é detectável estaticamente. Os FP restantes enviam **um** registro
+  carregado (`entry`, `session`), não uma coleção; o nome no plural separaria
+  os dois, mas é uma heurística frágil.
+- **GenServer Envy:** 24 positivos são laços `receive` com `spawn`, que a
+  revisão sugeria tratar como variante separada; o benchmark os rotula como
+  este smell.
+
 ## Próximos passos
 
-- Lote 4 da revisão (5 smells), com o mesmo critério de regras enxutas.
 - Recalibrar pelo método de Fontana sobre os 20 repositórios os limiares que
   hoje são valores iniciais ou ajustados ao benchmark (ver tabela de limiares).
 - Avaliar em código real (pacotes do hex.pm) com rotulagem manual dos alertas.
